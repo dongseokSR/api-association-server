@@ -201,8 +201,10 @@ async def home():
         }});
         const data = await res.json();
         if (res.ok) {{
+            updateZoneDisplay(zid, vin, vehicle_type, data.updated_at || '');
+            document.getElementById('vin' + zid).value = '';
             showMsg('Zone ' + zid + ' set: ' + vin, true);
-            setTimeout(() => location.reload(), 700);
+            inspect(zid);
         }} else {{
             showMsg(data.detail);
         }}
@@ -210,7 +212,17 @@ async def home():
 
     async function clearZone(zid) {{
         const res = await fetch('/api/zone/' + zid, {{ method: 'DELETE' }});
-        if (res.ok) location.reload();
+        if (res.ok) {{
+            updateZoneDisplay(zid, '', '', '');
+            inspect(zid);
+        }}
+    }}
+
+    function updateZoneDisplay(zid, vin, vtype, updated) {{
+        const cur = document.querySelector('#zone' + zid + ' .zone-current');
+        const vinHtml  = vin   ? '<b>' + vin + '</b>' : '<span style="color:#aaa">empty</span>';
+        const typeHtml = vtype ? ' &nbsp;·&nbsp; ' + vtype : '';
+        cur.innerHTML  = vinHtml + typeHtml + '<span class="zone-date">' + (updated || '-') + '</span>';
     }}
 
     async function inspect(zid) {{
@@ -263,13 +275,14 @@ async def set_zone(zone_id: int, request: Request):
     if not vin:
         return JSONResponse({"detail": "vin is required"}, status_code=400)
     conn = get_db()
+    updated_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     conn.execute(
         "UPDATE zones SET vin=?, vehicle_type=?, updated_at=? WHERE zone_id=?",
-        (vin, vehicle_type, datetime.now().strftime("%Y-%m-%d %H:%M:%S"), zone_id)
+        (vin, vehicle_type, updated_at, zone_id)
     )
     conn.commit()
     conn.close()
-    return {"message": "saved", "zone_id": zone_id, "vin": vin, "vehicle_type": vehicle_type}
+    return {"message": "saved", "zone_id": zone_id, "vin": vin, "vehicle_type": vehicle_type, "updated_at": updated_at}
 
 
 @app.delete("/api/zone/{zone_id}", summary="Clear a zone")
